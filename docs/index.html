@@ -254,11 +254,64 @@ function ago(iso){const s=Math.floor((Date.now()-new Date(iso))/1000);if(s<60)re
 function unfixed(iso){const days=Math.floor((Date.now()-new Date(iso))/86400000);if(!iso||!(days>=0))return'';if(days<1)return tr('unfixed0');if(days===1)return tr('unfixed1');return tr('unfixed',days)}
 function hav(a,b,c,d){const R=6371000,r=x=>x*Math.PI/180,x=r(c-a),y=r(d-b),k=Math.sin(x/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(y/2)**2;return R*2*Math.atan2(Math.sqrt(k),Math.sqrt(1-k))}
 function pinIcon(color){return L.divIcon({className:'pin-wrap',html:'<div class="pin" style="background:'+color+'"></div>',iconSize:[26,26],iconAnchor:[13,24],popupAnchor:[0,-22]})}
+const SB_URL='https://yerslyjdrgpzbecgpxgs.supabase.co';
+const SB_KEY='sb_publishable_eHeKR527YidaknMxkvg6ig_Pe-yYSDI';
+let cloudStamp='',cloudWarned=false;
+function fromRow(r){return {id:r.id,lat:+r.lat,lng:+r.lng,accuracy:r.accuracy,votes:r.votes||1,photo:r.photo||'',note:r.note||'',severity:r.severity||'',owner:r.owner||'',firstReported:r.first_reported,voters:r.voters||[],fixed:!!r.fixed,fixedAt:r.fixed_at||''}}
+function toRow(p){return {id:p.id,lat:p.lat,lng:p.lng,accuracy:p.accuracy||null,votes:p.votes||1,photo:p.photo||'',note:p.note||'',severity:p.severity||'',owner:p.owner||(p.voters&&p.voters[0])||'',first_reported:p.firstReported||new Date().toISOString(),voters:p.voters||[],fixed:!!p.fixed,fixed_at:p.fixedAt||null}}
+async function sb(path,opts){
+  opts=opts||{};
+  const headers={'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'};
+  if(opts.prefer) headers.Prefer=opts.prefer;
+  const r=await fetch(SB_URL+'/rest/v1/'+path,{method:opts.method||'GET',headers,body:opts.body||null});
+  const text=await r.text();
+  if(!r.ok) throw new Error(text.slice(0,240));
+  return text?JSON.parse(text):null;
+}
+function cloudError(e){
+  if(cloudWarned) return;
+  cloudWarned=true;
+  const msg=String(e&&e.message||e);
+  toast(msg.includes('PGRST205')?'Shared database is not ready yet. Run the SQL setup in Supabase.':'Could not sync reports. This phone kept its own copy.');
+}
+async function cloudUpsert(pin){
+  const row=toRow(pin);
+  try{
+    await sb('reports?on_conflict=id',{method:'POST',body:JSON.stringify(row),prefer:'resolution=merge-duplicates,return=minimal'});
+  }catch(e){
+    if(!row.photo) throw e;
+    row.photo='';
+    await sb('reports?on_conflict=id',{method:'POST',body:JSON.stringify(row),prefer:'resolution=merge-duplicates,return=minimal'});
+    toast(tr('photoBig'));
+  }
+}
+async function cloudDelete(id){
+  await sb('reports?id=eq.'+encodeURIComponent(id),{method:'DELETE',prefer:'return=minimal'});
+}
+async function cloudLoad(){
+  let rows;
+  try{rows=await sb('reports?select=*');}
+  catch(e){cloudError(e);return}
+  const remote=(rows||[]).map(fromRow).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng));
+  const ids=new Set(remote.map(p=>p.id));
+  for(const pin of pins){
+    if(ids.has(pin.id)) continue;
+    try{await cloudUpsert(pin);remote.push(pin);ids.add(pin.id)}catch(e){cloudError(e)}
+  }
+  const stamp=JSON.stringify(remote.map(p=>[p.id,p.votes,p.fixed,p.severity,p.lat,p.lng,p.note]));
+  if(stamp===cloudStamp) return;
+  cloudStamp=stamp;
+  pins=remote;
+  save();
+  draw();
+}
 function load(){
   try{pins=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem('roadwatch-live-v1')||'[]')}catch(e){pins=[]}
   if(!Array.isArray(pins))pins=[];
   pins=pins.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng));
   draw();
+  cloudLoad();
+  setInterval(cloudLoad,10000);
 }
 function save(){
   try{localStorage.setItem(KEY,JSON.stringify(pins));return}
@@ -270,8 +323,8 @@ function save(){
 }
 function ownerOf(p){return mobile(p.owner||(p.voters&&p.voters[0])||'')}
 function canDelete(p){const me=mobile(localStorage.getItem('roadwatch-phone')||'');return !!(me&&me===ownerOf(p))}
-function markFixed(id){const p=pins.find(x=>x.id===id);if(!p)return;if(!canDelete(p)){toast(tr('notYours'));return}p.fixed=!p.fixed;p.fixedAt=p.fixed?new Date().toISOString():'';save();draw();toast(p.fixed?tr('markedFixed'):tr('markedOpen'))}
-function deleteReport(id){const p=pins.find(x=>x.id===id);if(!p)return;if(!canDelete(p)){toast(tr('notYours'));return}if(!confirm(tr('deleteAsk')))return;pins=pins.filter(x=>x.id!==id);save();draw();toast(tr('deleted'))}
+async function markFixed(id){const p=pins.find(x=>x.id===id);if(!p)return;if(!canDelete(p)){toast(tr('notYours'));return}p.fixed=!p.fixed;p.fixedAt=p.fixed?new Date().toISOString():'';save();try{await cloudUpsert(p)}catch(e){cloudError(e)}draw();toast(p.fixed?tr('markedFixed'):tr('markedOpen'))}
+async function deleteReport(id){const p=pins.find(x=>x.id===id);if(!p)return;if(!canDelete(p)){toast(tr('notYours'));return}if(!confirm(tr('deleteAsk')))return;pins=pins.filter(x=>x.id!==id);save();try{await cloudDelete(id)}catch(e){cloudError(e)}cloudStamp='';draw();toast(tr('deleted'))}
 function popupHtml(p,s){
   const img=p.photo?'<img src="'+p.photo+'" alt="" style="width:100%;height:110px;object-fit:cover;border-radius:6px">':'';
   const note=p.note?'<div>'+String(p.note).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</div>':'';
@@ -490,10 +543,12 @@ $('submit').onclick=async()=>{
   }
   stopWatch();
   localStorage.setItem('roadwatch-phone',phone);
+  const target=match||pins[pins.length-1];
   save();
+  try{await cloudUpsert(target)}catch(e){cloudError(e)}
+  cloudStamp='';
   draw();
   $('back').classList.remove('open');
-  const target=match||pins[pins.length-1];
   map.setView([target.lat,target.lng],17);
   setTimeout(()=>{if(target._m)target._m.openPopup()},300);
   toast(match?tr('confirmedPin'):tr('dropped'));
