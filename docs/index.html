@@ -413,8 +413,33 @@ function goToReport(p){
     if(p._m)p._m.openPopup();
   },260);
 }
+let herePlace=null, hereAt=null;
+function kmBetween(a,b){
+  const R=6371, p=Math.PI/180, dLat=(b.lat-a.lat)*p, dLng=(b.lng-a.lng)*p;
+  const s=Math.sin(dLat/2)**2+Math.cos(a.lat*p)*Math.cos(b.lat*p)*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.min(1,Math.sqrt(s)));
+}
+function bboxAround(lat,lng,km){
+  const dLat=km/111, dLng=km/(111*Math.max(0.25,Math.cos(lat*Math.PI/180)));
+  return [lng-dLng,lat-dLat,lng+dLng,lat+dLat].map(n=>+n.toFixed(4)).join(',');
+}
+async function learnPlace(){
+  if(!myPos)return;
+  if(herePlace&&hereAt&&kmBetween(hereAt,myPos)<8)return;
+  hereAt={lat:myPos.lat,lng:myPos.lng};
+  try{
+    const r=await fetch('https://photon.komoot.io/reverse?lat='+myPos.lat+'&lon='+myPos.lng);
+    const j=await r.json();
+    const props=(j.features&&j.features[0]&&j.features[0].properties)||{};
+    const city=String(props.city||props.town||props.district||props.county||'').toLowerCase();
+    const state=String(props.state||'').toLowerCase();
+    const country=String(props.country||'').toLowerCase();
+    if(city||state||country) herePlace={city,state,country};
+  }catch(e){}
+}
 function showMe(lat,lng,acc){
   myPos={lat,lng,acc:acc||20};
+  learnPlace();
   if(!me){
     accCircle=L.circle([lat,lng],{radius:20,color:'#2563eb',weight:2,fillColor:'#3b82f6',fillOpacity:.15,pane:'me'}).addTo(map);
     me=L.circleMarker([lat,lng],{radius:7,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1,pane:'me'}).addTo(map);
@@ -694,20 +719,52 @@ async function planRoute(){
   }
   $('routeGo').disabled=false;
 }
+async function photonSearch(q,extra){
+  const r=await fetch('https://photon.komoot.io/api/?limit=8&q='+encodeURIComponent(q)+extra);
+  if(!r.ok) return [];
+  const j=await r.json();
+  return j.features||[];
+}
+function placeRank(props,lat,lng){
+  const city=String(props.city||props.district||props.county||props.locality||'').toLowerCase();
+  const state=String(props.state||'').toLowerCase();
+  const country=String(props.country||'').toLowerCase();
+  const d=myPos?kmBetween(myPos,{lat,lng}):1e9;
+  const hc=herePlace&&herePlace.city;
+  const sameCity=!!(hc&&city&&(city===hc||city.includes(hc)||hc.includes(city)));
+  const sameState=!!(herePlace&&herePlace.state&&state===herePlace.state);
+  const sameCountry=!!(herePlace&&herePlace.country&&country===herePlace.country);
+  let tier=3;
+  if(sameCity||d<=30) tier=0;
+  else if(sameState||d<=280) tier=1;
+  else if(sameCountry||d<=1800) tier=2;
+  return tier*100000+d;
+}
 async function searchDest(q){
   const box=$('suggest');
   if(q.trim().length<2){box.hidden=true;box.innerHTML='';return}
-  const bias=myPos?('&lat='+myPos.lat+'&lon='+myPos.lng):'';
-  const r=await fetch('https://photon.komoot.io/api/?limit=5&q='+encodeURIComponent(q)+bias);
-  const j=await r.json();
-  const feats=j.features||[];
+  if(myPos&&!herePlace){try{await learnPlace()}catch(e){}}
+  const seen=new Set();
+  let feats=[];
+  const add=list=>{for(const f of list){const c=f.geometry&&f.geometry.coordinates;if(!c)continue;const key=c[0].toFixed(4)+','+c[1].toFixed(4);if(seen.has(key))continue;seen.add(key);feats.push(f)}};
+  if(myPos){
+    const bias='&lat='+myPos.lat+'&lon='+myPos.lng+'&location_bias_scale=0.9';
+    add(await photonSearch(q,bias+'&bbox='+bboxAround(myPos.lat,myPos.lng,40)));
+    if(feats.length<4) add(await photonSearch(q,bias+'&bbox='+bboxAround(myPos.lat,myPos.lng,280)));
+    if(feats.length<4) add(await photonSearch(q,bias));
+  }else add(await photonSearch(q,''));
+  feats.sort((a,b)=>{
+    const ca=a.geometry.coordinates, cb=b.geometry.coordinates;
+    return placeRank(a.properties||{},ca[1],ca[0])-placeRank(b.properties||{},cb[1],cb[0]);
+  });
+  feats=feats.slice(0,6);
   if(!feats.length){box.hidden=true;return}
   box.hidden=false;
   box.innerHTML='';
   feats.forEach(f=>{
     const props=f.properties||{};
-    const label=[props.name,props.street,props.city,props.state,props.country].filter(Boolean);
-    const text=[...new Set(label)].slice(0,3).join(', ')||q;
+    const label=[props.name,props.street,props.city||props.district,props.state,props.country].filter(Boolean);
+    const text=[...new Set(label)].slice(0,4).join(', ')||q;
     const btn=document.createElement('button');
     btn.type='button';
     btn.className='sug';
