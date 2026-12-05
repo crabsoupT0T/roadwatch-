@@ -22,7 +22,8 @@ header{position:absolute;z-index:1200;top:0;left:0;right:0;padding:0;background:
 #routeForm{display:flex;align-items:center;flex:1;min-width:0;height:48px;gap:0;background:transparent;margin:0;padding:0}
 #dest{flex:1;min-width:0;height:48px;border:0;margin:0;padding:0 8px 0 0;background:transparent;font-size:15px;color:#202124;border-radius:0;box-shadow:none}
 #dest::placeholder{color:#80868b}
-#routeGo,#routeClear{height:36px;border:0;background:transparent;color:#1a73e8;font-weight:500;font-size:14px;padding:0 12px;border-radius:18px;white-space:nowrap}
+#routeGo,#routeClear,#satBtn{height:36px;border:0;background:transparent;color:#1a73e8;font-weight:600;font-size:14px;padding:0 12px;border-radius:18px;white-space:nowrap}
+#satBtn.on{background:#1a73e8;color:#fff}
 #routeGo:hover,#menuBtn:hover{background:#f1f3f4}
 #routeClear{color:#5f6368}
 .routebox{position:fixed;z-index:1200;left:10px;top:66px;width:min(392px,calc(100% - 20px));pointer-events:none}
@@ -79,7 +80,7 @@ main,#map,.leaflet-container{height:100%;background:#e5e3df}
 .sev-pick button{width:auto;margin:0;border:1px solid #dadce0;background:#fff;border-radius:16px;padding:8px 12px;font-weight:500;color:#3c4043}
 .sev-pick button.on{background:#e8f0fe;color:#1a73e8;border-color:#d2e3fc}
 .ui{position:fixed;z-index:1200;pointer-events:none}
-.zoombar,.zbtn,.satpill{pointer-events:auto}
+.zoombar,.zbtn,#satBtn{pointer-events:auto}
 .zoombar{position:fixed;z-index:1200;right:16px;left:auto;bottom:120px;top:auto;width:40px;display:flex;flex-direction:column;background:#fff;border-radius:2px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.3);filter:none}
 .zbtn{width:40px;height:40px;border:0;border-bottom:1px solid #e6e6e6;border-radius:0;background:#fff;font-size:20px;color:#666;box-shadow:none;margin:0}
 #mapTheme{border-bottom:0;font-size:16px}
@@ -153,7 +154,6 @@ html[data-theme="dark"] #map,
 html[data-theme="dark"] .leaflet-container{background:#202124}
 html[data-theme="dark"] .leaflet-tile-pane{filter:none}
 html.sat .leaflet-tile-pane,html.sat .leaflet-labels-pane{filter:none!important}
-.satpill{position:fixed;z-index:1200;right:16px;bottom:292px;border:0;background:#fff;color:#202124;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.3);font:600 13px Roboto,Arial,sans-serif;padding:10px 12px}
 html[data-theme="dark"] .leaflet-control-attribution{background:rgba(32,33,36,.85)!important;color:#9aa0a6}
 html[data-theme="dark"] .zone,
 html[data-theme="dark"] .loc{background:#3c4043;color:#e8eaed}
@@ -178,6 +178,7 @@ html[data-theme="dark"] .unfixed{color:#f28b82}
     <button id="menuBtn" type="button" aria-label="Menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg></button>
     <form id="routeForm">
       <input id="dest" type="search" data-i18n-ph="dest" placeholder="Where to? Bad roads are avoided" autocomplete="off" enterkeyhint="search">
+      <button id="satBtn" type="button">Satellite</button>
       <button id="routeGo" type="submit" data-i18n="route">Route</button>
       <button id="routeClear" type="button" hidden data-i18n="clear">Clear</button>
     </form>
@@ -195,7 +196,6 @@ html[data-theme="dark"] .unfixed{color:#f28b82}
 <main><div id="map"></div></main>
 </div>
 <aside id="panel"><div class="panel-head"><button id="panelClose" type="button" data-i18n="map">Map</button><div><h2 data-i18n="rankings">Rankings</h2><p data-i18n="rankHint">Sorted by how bad the road is. Tap a row to open it.</p></div></div><div id="panelList"></div></aside>
-<button class="satpill" id="satBtn" type="button">Satellite</button>
 <div class="ui zoombar">
   <button class="zbtn" id="zoomIn" type="button" aria-label="Zoom in">+</button>
   <button class="zbtn" id="zoomOut" type="button" aria-label="Zoom out">−</button>
@@ -479,19 +479,23 @@ map.getPane('pins').style.zIndex=650;
 map.createPane('labels');
 map.getPane('labels').style.zIndex=310;
 map.getPane('labels').style.pointerEvents='none';
-const streetLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:17,attribution:'Tiles © Esri'});
-const satLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18,attribution:'Imagery © Airbus, Maxar, Esri'});
-const satRoads=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:19,pane:'labels',opacity:.85});
+map.createPane('base');
+map.getPane('base').style.zIndex=200;
+const streetLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{pane:'base',maxZoom:19,maxNativeZoom:17,attribution:'Tiles © Esri'});
+const satLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{pane:'base',maxZoom:19,maxNativeZoom:18,attribution:'Imagery © Airbus, Maxar, Esri'});
+const satRoads=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:19,pane:'labels',opacity:.9});
 const satNames=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:19,pane:'labels'});
 let satOn=false;
-streetLayer.addTo(map);
 function setSat(on){
-  satOn=on;
-  document.documentElement.classList.toggle('sat',on);
-  if(on){if(map.hasLayer(streetLayer))map.removeLayer(streetLayer);satLayer.addTo(map);satRoads.addTo(map);satNames.addTo(map);}
-  else{if(map.hasLayer(satLayer))map.removeLayer(satLayer);if(map.hasLayer(satRoads))map.removeLayer(satRoads);if(map.hasLayer(satNames))map.removeLayer(satNames);streetLayer.addTo(map);}
-  const b=$('satBtn'); if(b){b.textContent=on?'Streets':'Satellite';b.setAttribute('aria-label',on?'Street map':'Satellite');}
+  satOn=!!on;
+  document.documentElement.classList.toggle('sat',satOn);
+  [streetLayer,satLayer,satRoads,satNames].forEach(l=>{if(map.hasLayer(l))map.removeLayer(l)});
+  if(satOn){satLayer.addTo(map);satRoads.addTo(map);satNames.addTo(map);}
+  else streetLayer.addTo(map);
+  const b=$('satBtn');
+  if(b){b.textContent=satOn?'Streets':'Satellite';b.classList.toggle('on',satOn);b.setAttribute('aria-label',satOn?'Street map':'Satellite photos');}
 }
+setSat(true);
 markers=L.layerGroup().addTo(map);
 map.on('zoomstart',()=>{zooming=true;if(heat){map.removeLayer(heat);heat=null}});
 map.on('zoomend',()=>{zooming=false;syncHeat()});
