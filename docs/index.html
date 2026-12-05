@@ -79,6 +79,7 @@ main,#map,.leaflet-container{height:100%;background:#e5e3df}
 .sev-pick button{width:auto;margin:0;border:1px solid #dadce0;background:#fff;border-radius:16px;padding:8px 12px;font-weight:500;color:#3c4043}
 .sev-pick button.on{background:#e8f0fe;color:#1a73e8;border-color:#d2e3fc}
 .ui{position:fixed;z-index:1200;pointer-events:none}
+.zoombar,.zbtn,.satpill{pointer-events:auto}
 .zoombar{position:fixed;z-index:1200;right:16px;left:auto;bottom:120px;top:auto;width:40px;display:flex;flex-direction:column;background:#fff;border-radius:2px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.3);filter:none}
 .zbtn{width:40px;height:40px;border:0;border-bottom:1px solid #e6e6e6;border-radius:0;background:#fff;font-size:20px;color:#666;box-shadow:none;margin:0}
 #mapTheme{border-bottom:0;font-size:16px}
@@ -150,9 +151,9 @@ html[data-theme="dark"] .sug:hover,
 html[data-theme="dark"] #menuBtn:hover{background:#3c4043}
 html[data-theme="dark"] #map,
 html[data-theme="dark"] .leaflet-container{background:#202124}
-html[data-theme="dark"] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9) saturate(.55)}
+html[data-theme="dark"] .leaflet-tile-pane{filter:none}
 html.sat .leaflet-tile-pane,html.sat .leaflet-labels-pane{filter:none!important}
-#satBtn{font-size:11px;font-weight:700}
+.satpill{position:fixed;z-index:1200;right:16px;bottom:292px;border:0;background:#fff;color:#202124;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.3);font:600 13px Roboto,Arial,sans-serif;padding:10px 12px}
 html[data-theme="dark"] .leaflet-control-attribution{background:rgba(32,33,36,.85)!important;color:#9aa0a6}
 html[data-theme="dark"] .zone,
 html[data-theme="dark"] .loc{background:#3c4043;color:#e8eaed}
@@ -167,7 +168,7 @@ html[data-theme="dark"] #langMenu button.on{background:#394457;color:#8ab4f8}
 html[data-theme="dark"] .unfixed{color:#f28b82}
 </style>
 <script>
-(function(){try{var s=localStorage.getItem('roadwatch-theme');if(!s)s=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=s;}catch(e){}})();
+(function(){try{if(localStorage.getItem('roadwatch-theme-pick')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}})();
 </script>
 </head>
 <body>
@@ -194,10 +195,10 @@ html[data-theme="dark"] .unfixed{color:#f28b82}
 <main><div id="map"></div></main>
 </div>
 <aside id="panel"><div class="panel-head"><button id="panelClose" type="button" data-i18n="map">Map</button><div><h2 data-i18n="rankings">Rankings</h2><p data-i18n="rankHint">Sorted by how bad the road is. Tap a row to open it.</p></div></div><div id="panelList"></div></aside>
+<button class="satpill" id="satBtn" type="button">Satellite</button>
 <div class="ui zoombar">
   <button class="zbtn" id="zoomIn" type="button" aria-label="Zoom in">+</button>
   <button class="zbtn" id="zoomOut" type="button" aria-label="Zoom out">−</button>
-  <button class="zbtn" id="satBtn" type="button" aria-label="Satellite">Sat</button>
   <button class="zbtn" id="mapTheme" type="button" aria-label="Dark mode">☾</button>
 </div>
 <div class="ui fabs">
@@ -489,7 +490,7 @@ function setSat(on){
   document.documentElement.classList.toggle('sat',on);
   if(on){if(map.hasLayer(streetLayer))map.removeLayer(streetLayer);satLayer.addTo(map);satRoads.addTo(map);satNames.addTo(map);}
   else{if(map.hasLayer(satLayer))map.removeLayer(satLayer);if(map.hasLayer(satRoads))map.removeLayer(satRoads);if(map.hasLayer(satNames))map.removeLayer(satNames);streetLayer.addTo(map);}
-  const b=$('satBtn'); if(b){b.textContent=on?'Map':'Sat';b.setAttribute('aria-label',on?'Street map':'Satellite');}
+  const b=$('satBtn'); if(b){b.textContent=on?'Streets':'Satellite';b.setAttribute('aria-label',on?'Street map':'Satellite');}
 }
 markers=L.layerGroup().addTo(map);
 map.on('zoomstart',()=>{zooming=true;if(heat){map.removeLayer(heat);heat=null}});
@@ -773,7 +774,7 @@ function paintTheme(){
 function toggleTheme(){
   const next=document.documentElement.dataset.theme==='dark'?'light':'dark';
   document.documentElement.dataset.theme=next;
-  localStorage.setItem('roadwatch-theme', next);
+  localStorage.setItem('roadwatch-theme-pick', next);
   paintTheme();
 }
 $('themeBtn').onclick=toggleTheme;
