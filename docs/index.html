@@ -599,7 +599,7 @@ $('submit').onclick=async()=>{
   cloudStamp='';
   draw();
   $('back').classList.remove('open');
-  map.setView([target.lat,target.lng],17);
+  map.panTo([target.lat,target.lng]);
   setTimeout(()=>{if(target._m)target._m.openPopup()},300);
   toast(match?tr('confirmedPin'):tr('dropped'));
 };
