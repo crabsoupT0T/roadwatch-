@@ -458,7 +458,7 @@ function draw(){
     const days=Math.max(0,Math.floor((Date.now()-new Date(p.firstReported))/86400000)||0);
     const extra=Math.max(0,(p.votes||1)-1);
     const within=(p.traffic==='jam'?40:p.traffic==='slow'?20:0)+((p.road||p.busy)?25:0)+days*3+extra*10;
-    return sevOf(p).r*1000+within;
+    return sevOf(p).r*10000+within;
   };const sorted=open.slice().sort((a,b)=>pri(b)-pri(a));
   sorted.forEach((p,i)=>{
     const s=sevOf(p);
