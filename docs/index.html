@@ -482,7 +482,7 @@ function compress(file){
     r.onload=()=>{
       const img=new Image();
       img.onload=()=>{
-        const max=1600;
+        const max=2048;
         const s=Math.min(1,max/Math.max(img.width,img.height));
         const c=document.createElement('canvas');
         c.width=Math.max(1,Math.round(img.width*s));
