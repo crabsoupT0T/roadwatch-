@@ -22,7 +22,8 @@ header{position:absolute;z-index:1200;top:0;left:0;right:0;padding:0;background:
 #routeForm{display:flex;align-items:center;flex:1;min-width:0;height:48px;gap:0;background:transparent;margin:0;padding:0}
 #dest{flex:1;min-width:0;height:48px;border:0;margin:0;padding:0 8px 0 0;background:transparent;font-size:15px;color:#202124;border-radius:0;box-shadow:none}
 #dest::placeholder{color:#80868b}
-#vehicle{height:32px;max-width:96px;border:0;background:#e8f0fe;color:#174ea6;font:600 12px Roboto,Arial,sans-serif;border-radius:16px;padding:0 6px}
+.veh-row{position:fixed;z-index:1250;top:74px;left:12px;pointer-events:auto}
+#vehicle{height:36px;border:0;background:#fff;color:#202124;font:600 13px Roboto,Arial,sans-serif;border-radius:18px;padding:0 12px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 #routeGo,#routeClear,#satBtn{height:36px;border:0;background:transparent;color:#1a73e8;font-weight:600;font-size:14px;padding:0 12px;border-radius:18px;white-space:nowrap}
 #satBtn.on{background:#1a73e8;color:#fff}
 #routeGo:hover,#menuBtn:hover{background:#f1f3f4}
@@ -211,6 +212,7 @@ html[data-theme="dark"] #langGate{background:#202124;color:#e8eaed}
 html[data-theme="dark"] #langGate .hint{color:#9aa0a6}
 html[data-theme="dark"] #langGate button{background:#292a2d;color:#e8eaed;border-color:#5f6368}
 html[data-theme="dark"] #langGate button.home{background:#174ea6;color:#fff;border-color:#8ab4f8}
+html[data-theme="dark"] #vehicle{background:#292a2d;color:#e8eaed}
 </style>
 <script>
 (function(){try{if(localStorage.getItem('roadwatch-theme-pick')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}})();
@@ -223,18 +225,18 @@ html[data-theme="dark"] #langGate button.home{background:#174ea6;color:#fff;bord
     <button id="menuBtn" type="button" aria-label="Menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg></button>
     <form id="routeForm">
       <input id="dest" type="search" data-i18n-ph="dest" placeholder="Where to? Bad roads are avoided" autocomplete="off" enterkeyhint="search">
-      <select id="vehicle" aria-label="Vehicle">
-        <option value="bike">Bike 15%</option>
-        <option value="auto">Auto 25%</option>
-        <option value="car" selected>Car 40%</option>
-        <option value="bus">Bus 60%</option>
-      </select>
       <button id="satBtn" type="button">Satellite</button>
       <button id="routeGo" type="submit" data-i18n="route">Route</button>
       <button id="routeClear" type="button" hidden data-i18n="clear">Clear</button>
     </form>
   </div>
 </header>
+<div class="veh-row"><select id="vehicle" aria-label="Vehicle">
+  <option value="bike">Bike 15%</option>
+  <option value="auto">Auto 25%</option>
+  <option value="car" selected>Car 40%</option>
+  <option value="bus">Bus 60%</option>
+</select></div>
 <div id="menuScrim" hidden></div>
 <nav id="appMenu" aria-label="Menu">
   <div class="menu-brand"><h1>RoadWatch</h1><div class="tag" data-i18n="tag">Live community map</div></div>
