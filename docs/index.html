@@ -96,9 +96,20 @@ main,#map,.leaflet-container{height:100%;background:#e5e3df}
 .bar{height:4px;border-radius:2px;background:linear-gradient(90deg,#188038,#f9ab00,#d93025);margin-top:4px}
 .toast{position:fixed;z-index:1800;left:50%;bottom:84px;transform:translateX(-50%);background:#323232;color:#fff;padding:12px 16px;border-radius:4px;opacity:0;z-index:1800;pointer-events:none;max-width:90vw;font-size:14px}
 .toast.show{opacity:1}
-.back{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;z-index:1700}
+.back{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:1700;padding:20px}
 .back.open{display:flex}
-.modal{background:#fff;width:100%;max-width:480px;border-radius:8px 8px 0 0;padding:8px 16px max(16px,env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+.modal-pair{display:flex;gap:16px;align-items:stretch;max-width:920px;width:100%;margin:0 auto}
+.modal{background:#fff;flex:1 1 440px;max-width:480px;border-radius:12px;padding:8px 16px 20px;max-height:92vh;overflow:auto;box-shadow:0 8px 32px rgba(0,0,0,.2)}
+.read-box{background:#fff;flex:1 1 300px;max-width:360px;border-radius:12px;padding:20px 18px;max-height:92vh;overflow:auto;box-shadow:0 8px 32px rgba(0,0,0,.2);font-size:14px;line-height:1.55;color:#3c4043}
+.read-box h3{margin:0 0 12px;font-size:18px;font-weight:500;color:#202124}
+.read-box ol{margin:0;padding-left:22px}
+.read-box li{margin-bottom:10px}
+.read-box strong{color:#202124}
+@media(max-width:820px){
+  .modal-pair{flex-direction:column;max-width:480px;gap:12px}
+  .read-box{order:-1;max-width:none}
+  .modal{border-radius:8px 8px 0 0}
+}
 .modal::before{content:"";display:block;width:36px;height:4px;border-radius:4px;background:#dadce0;margin:6px auto 10px}
 .modal h2{font:400 22px Roboto,Arial,sans-serif!important;margin:0 0 4px;color:#202124}
 .modal p{color:#5f6368!important;font-size:13px}
@@ -133,6 +144,7 @@ html[data-theme="dark"] .fab,
 html[data-theme="dark"] .report,
 html[data-theme="dark"] #panel,
 html[data-theme="dark"] .modal,
+html[data-theme="dark"] .read-box,
 html[data-theme="dark"] .item,
 html[data-theme="dark"] .leaflet-popup-content-wrapper{background:#292a2d;color:#e8eaed}
 html[data-theme="dark"] h1,
@@ -223,6 +235,7 @@ html[data-theme="dark"] .unfixed{color:#f28b82}
 <div class="toast" id="toast"></div>
 <div id="shotView" hidden><button type="button" id="shotClose" aria-label="Close">×</button><img id="shotImg" alt=""></div>
 <div class="back" id="back">
+<div class="modal-pair">
 <div class="modal">
 <h2 style="font-family:Oswald,sans-serif;margin:0 0 6px" data-i18n="reportTitle">Report road damage</h2>
 <p style="color:#6b6b68;font-size:12.5px" data-i18n="reportHelp">Photo and GPS. A nearby report adds a confirm instead of a second pin.</p>
@@ -240,6 +253,18 @@ html[data-theme="dark"] .unfixed{color:#f28b82}
 </div>
 <input id="note" type="text" data-i18n-ph="notePh" placeholder="Short note (optional)" maxlength="140">
 <div class="actions"><button class="btn cancel" id="cancel" type="button" data-i18n="cancel">Cancel</button><button class="btn go" id="submit" type="button" disabled data-i18n="submit">Submit report</button></div>
+</div>
+<div class="read-box">
+  <h3>How to report road damage</h3>
+  <ol>
+    <li><strong>Take a photo</strong> — Tap the photo area to take a picture of the damaged road, or choose one from your gallery.</li>
+    <li><strong>Location updates automatically</strong> — The blue circle shows a 20 metre radius around your position. Make sure you are standing near the damage.</li>
+    <li><strong>Enter your phone number</strong> twice. This stops the same person from confirming the same spot more than once.</li>
+    <li><strong>How bad is it?</strong> Choose Minor, Rough, Severe, or Dangerous.</li>
+    <li><strong>Add a short note</strong> (optional) to describe the problem.</li>
+    <li>Tap <strong>Submit report</strong>. If a report already exists nearby, yours will confirm it instead of adding a second pin.</li>
+  </ol>
+</div>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js"></script>
