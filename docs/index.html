@@ -240,6 +240,8 @@ html[data-theme="dark"] .unfixed{color:#f28b82}
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js"></script>
+<script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAdjrOYLd0GHnC7DDiul5rl25qKJIH0-Ms&v=weekly"></script>
+<script src="https://unpkg.com/leaflet.gridlayer.googlemutant@0.16.0/dist/Leaflet.GoogleMutant.js"></script>
 <script>
 const KEY='roadwatch-live-v2';
 let map,markers,heat,pins=[],me,accCircle,myPos,photo,reportPos,heatOn=true,zooming=false,reportWatch=null,reportSev=null;
@@ -504,7 +506,7 @@ function compress(file){
 }
 function mobile(v){let d=String(v||'').replace(/\D/g,'');if(d.length>10)d=d.slice(-10);return /^[6-9]\d{9}$/.test(d)?d:''}
 function ready(){const a=mobile($('phone').value),b=mobile($('phone2').value);$('submit').disabled=!(photo&&reportPos&&reportSev&&a&&a===b)}
-map=L.map('map',{zoomControl:false,attributionControl:true}).setView([20.5937,78.9629],5);
+map=L.map('map',{zoomControl:false,attributionControl:true,maxZoom:21}).setView([20.5937,78.9629],5);
 map.createPane('heat');
 map.getPane('heat').style.zIndex=350;
 map.createPane('me');
@@ -516,17 +518,15 @@ map.getPane('labels').style.zIndex=310;
 map.getPane('labels').style.pointerEvents='none';
 map.createPane('base');
 map.getPane('base').style.zIndex=200;
-const streetLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{pane:'base',maxZoom:19,maxNativeZoom:17,attribution:'Tiles © Esri'});
-const satLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{pane:'base',maxZoom:19,maxNativeZoom:18,attribution:'Imagery © Airbus, Maxar, Esri'});
-const satRoads=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:19,pane:'labels',opacity:.9});
-const satNames=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:19,pane:'labels'});
+const gok=L.gridLayer&&L.gridLayer.googleMutant;
+const streetLayer=gok?L.gridLayer.googleMutant({type:'roadmap',pane:'base',maxZoom:21}):L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{pane:'base',maxZoom:19,maxNativeZoom:17,attribution:'Tiles © Esri'});
+const satLayer=gok?L.gridLayer.googleMutant({type:'hybrid',pane:'base',maxZoom:21}):L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{pane:'base',maxZoom:19,maxNativeZoom:18,attribution:'Imagery © Airbus, Maxar, Esri'});
 let satOn=false;
 function setSat(on){
   satOn=!!on;
   document.documentElement.classList.toggle('sat',satOn);
-  [streetLayer,satLayer,satRoads,satNames].forEach(l=>{if(map.hasLayer(l))map.removeLayer(l)});
-  if(satOn){satLayer.addTo(map);satRoads.addTo(map);satNames.addTo(map);}
-  else streetLayer.addTo(map);
+  [streetLayer,satLayer].forEach(l=>{if(map.hasLayer(l))map.removeLayer(l)});
+  (satOn?satLayer:streetLayer).addTo(map);
   const b=$('satBtn');
   if(b){b.textContent=satOn?'Streets':'Satellite';b.classList.toggle('on',satOn);b.setAttribute('aria-label',satOn?'Street map':'Satellite photos');}
 }
