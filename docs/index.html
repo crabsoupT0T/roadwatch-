@@ -23,7 +23,7 @@ header{position:absolute;z-index:1200;top:0;left:0;right:0;padding:0;background:
 #dest{flex:1;min-width:0;height:48px;border:0;margin:0;padding:0 8px 0 0;background:transparent;font-size:15px;color:#202124;border-radius:0;box-shadow:none}
 #dest::placeholder{color:#80868b}
 .veh-row{position:fixed;z-index:1250;top:74px;left:12px;pointer-events:auto}
-#vehicle{height:36px;max-width:min(210px,58vw);border:0;background:#fff;color:#202124;font:600 13px Roboto,Arial,sans-serif;border-radius:18px;padding:0 12px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+#vehicle{height:36px;border:0;background:#fff;color:#202124;font:600 13px Roboto,Arial,sans-serif;border-radius:18px;padding:0 12px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 #routeGo,#routeClear,#satBtn{height:36px;border:0;background:transparent;color:#1a73e8;font-weight:600;font-size:14px;padding:0 12px;border-radius:18px;white-space:nowrap}
 #satBtn.on{background:#1a73e8;color:#fff}
 #routeGo:hover,#menuBtn:hover{background:#f1f3f4}
@@ -232,10 +232,10 @@ html[data-theme="dark"] #vehicle{background:#292a2d;color:#e8eaed}
   </div>
 </header>
 <div class="veh-row"><select id="vehicle" aria-label="Vehicle">
-  <option value="bike">🚲 Bike · 15% width</option>
-  <option value="auto">🛺 Auto · 25% width</option>
-  <option value="car" selected>🚗 Car · 40% width</option>
-  <option value="bus">🚌 Bus · 60% width</option>
+  <option value="bike">🚲 Bike</option>
+  <option value="auto">🛺 Auto</option>
+  <option value="car" selected>🚗 Car</option>
+  <option value="bus">🚌 Bus</option>
 </select></div>
 <div id="menuScrim" hidden></div>
 <nav id="appMenu" aria-label="Menu">
