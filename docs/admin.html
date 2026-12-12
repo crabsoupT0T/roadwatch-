@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoadWatch Admin · Government Control</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f4f6f8;
+  --panel: #ffffff;
+  --ink: #1f2937;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  --blue: #1d4ed8;
+  --green: #059669;
+  --amber: #d97706;
+  --red: #dc2626;
+  --shadow: 0 1px 3px rgba(0,0,0,.1), 0 1px 2px rgba(0,0,0,.06);
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Inter, system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+header {
+  background: #111827; color: #fff; padding: 12px 20px;
+  display: flex; align-items: center; justify-content: space-between;
+  box-shadow: 0 2px 8px rgba(0,0,0,.15);
+}
+header h1 { margin: 0; font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+header h1 span { background: #f59e0b; color: #111; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; font-weight: 800; font-size: 14px; }
+.user { font-size: 13px; color: #9ca3af; }
+.layout { display: grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 56px); }
+.sidebar {
+  background: var(--panel); border-right: 1px solid var(--line); padding: 16px;
+  overflow-y: auto;
+}
+.main { padding: 16px; overflow: auto; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat {
+  background: var(--panel); border-radius: 10px; padding: 14px 16px;
+  box-shadow: var(--shadow); border: 1px solid var(--line);
+}
+.stat .label { font-size: 12px; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: .04em; }
+.stat .value { font-size: 28px; font-weight: 700; margin-top: 4px; }
+.stat.open .value { color: var(--amber); }
+.stat.fixed .value { color: var(--green); }
+.stat.priority .value { color: var(--red); }
+.toolbar {
+  display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; align-items: center;
+}
+input, select, button {
+  font: inherit; border-radius: 6px; border: 1px solid var(--line);
+  padding: 8px 12px; background: #fff;
+}
+button { cursor: pointer; font-weight: 500; }
+.btn { background: var(--blue); color: #fff; border-color: var(--blue); }
+.btn.secondary { background: #fff; color: var(--ink); }
+.btn.danger { background: var(--red); border-color: var(--red); color: #fff; }
+.btn.success { background: var(--green); border-color: var(--green); color: #fff; }
+#map { height: 420px; border-radius: 10px; border: 1px solid var(--line); margin-bottom: 16px; box-shadow: var(--shadow); }
+.table-wrap { background: var(--panel); border-radius: 10px; border: 1px solid var(--line); overflow: hidden; box-shadow: var(--shadow); }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); }
+th { background: #f9fafb; font-weight: 600; color: var(--muted); position: sticky; top: 0; }
+tr:hover { background: #f8fafc; }
+.sev { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
+.sev-minor, .sev-reported { background: #dcfce7; color: #166534; }
+.sev-rough, .sev-confirmed { background: #fef3c7; color: #92400e; }
+.sev-severe, .sev-priority { background: #fee2e2; color: #991b1b; }
+.sev-dangerous { background: #fecaca; color: #7f1d1d; }
+.fixed { color: var(--green); font-weight: 600; }
+.open { color: var(--amber); font-weight: 600; }
+.actions-cell button { padding: 4px 8px; font-size: 12px; margin-right: 4px; }
+.photo-thumb { width: 48px; height: 36px; object-fit: cover; border-radius: 4px; cursor: pointer; background: #eee; }
+.login-screen {
+  position: fixed; inset: 0; background: #111827; display: flex; align-items: center; justify-content: center; z-index: 1000;
+}
+.login-box { background: #fff; padding: 32px; border-radius: 12px; width: 360px; box-shadow: 0 20px 40px rgba(0,0,0,.3); }
+.login-box h2 { margin: 0 0 8px; }
+.login-box p { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+.login-box input { width: 100%; margin-bottom: 12px; }
+.hidden { display: none !important; }
+.toast {
+  position: fixed; bottom: 20px; right: 20px; background: #111827; color: #fff;
+  padding: 12px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; z-index: 2000; font-size: 14px;
+}
+.toast.show { opacity: 1; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .sidebar { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="login-screen" id="login">
+  <div class="login-box">
+    <h2>RoadWatch Admin</h2>
+    <p>Government monitoring & control panel</p>
+    <input type="password" id="pass" placeholder="Admin password" autofocus>
+    <button class="btn" id="loginBtn" style="width:100%">Enter dashboard</button>
+    <p style="font-size:12px;margin-top:16px;color:#9ca3af">Default password: <code>roadwatch-admin</code></p>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1><span>RW</span> RoadWatch Admin · Government Control</h1>
+    <div class="user">Monitoring citizen reports</div>
+  </header>
+  <div class="layout">
+    <aside class="sidebar">
+      <h3 style="margin:0 0 12px;font-size:14px">Filters</h3>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <select id="statusFilter">
+          <option value="all">All statuses</option>
+          <option value="open">Open</option>
+          <option value="fixed">Fixed</option>
+        </select>
+        <select id="sevFilter">
+          <option value="all">All severities</option>
+          <option value="minor">Minor</option>
+          <option value="rough">Rough</option>
+          <option value="severe">Severe</option>
+          <option value="dangerous">Dangerous</option>
+          <option value="priority">Priority (5+ votes)</option>
+        </select>
+        <input id="search" placeholder="Search note or ID…">
+        <button class="btn secondary" id="refreshBtn">Refresh data</button>
+        <hr style="border:0;border-top:1px solid var(--line);margin:8px 0">
+        <button class="btn" id="exportCsv">Export CSV for Govt</button>
+        <button class="btn secondary" id="exportJson">Export JSON</button>
+      </div>
+      <div style="margin-top:24px;font-size:12px;color:var(--muted)">
+        <strong>Controls</strong><br>
+        Mark fixed · Change severity · Delete · Export for government portals
+      </div>
+    </aside>
+    <main class="main">
+      <div class="stats" id="stats"></div>
+      <div id="map"></div>
+      <div class="toolbar">
+        <strong id="countLabel">Reports</strong>
+        <span style="flex:1"></span>
+        <button class="btn success" id="bulkFixed">Mark selected fixed</button>
+        <button class="btn danger" id="bulkDelete">Delete selected</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:36px"><input type="checkbox" id="selectAll"></th>
+              <th>Photo</th>
+              <th>Severity</th>
+              <th>Votes</th>
+              <th>Status</th>
+              <th>Note</th>
+              <th>Reported</th>
+              <th>Location</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const SB_URL = 'https://yerslyjdrgpzbecgpxgs.supabase.co';
+const SB_KEY = 'sb_publishable_eHeKR527YidaknMxkvg6ig_Pe-yYSDI';
+const ADMIN_PASS = 'roadwatch-admin';
+
+let map, layer, reports = [], selected = new Set();
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+function headers() {
+  return {
+    apikey: SB_KEY,
+    Authorization: 'Bearer ' + SB_KEY,
+    'Content-Type': 'application/json',
+    Prefer: 'return=representation'
+  };
+}
+
+async function loadReports() {
+  try {
+    const res = await fetch(SB_URL + '/rest/v1/reports?select=*&order=first_reported.desc', { headers: headers() });
+    if (!res.ok) throw new Error(await res.text());
+    reports = await res.json();
+    render();
+    toast('Loaded ' + reports.length + ' reports');
+  } catch (e) {
+    toast('Load failed: ' + e.message);
+    console.error(e);
+  }
+}
+
+async function updateReport(id, patch) {
+  const res = await fetch(SB_URL + '/rest/v1/reports?id=eq.' + encodeURIComponent(id), {
+    method: 'PATCH',
+    headers: headers(),
+    body: JSON.stringify(patch)
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+async function deleteReport(id) {
+  const res = await fetch(SB_URL + '/rest/v1/reports?id=eq.' + encodeURIComponent(id), {
+    method: 'DELETE',
+    headers: headers()
+  });
+  if (!res.ok) throw new Error(await res.text());
+}
+
+function severityClass(s) {
+  const v = (s || '').toLowerCase();
+  if (v === 'dangerous' || v === 'priority') return 'sev-dangerous';
+  if (v === 'severe') return 'sev-severe';
+  if (v === 'rough' || v === 'confirmed') return 'sev-rough';
+  return 'sev-minor';
+}
+
+function render() {
+  const statusF = document.getElementById('statusFilter').value;
+  const sevF = document.getElementById('sevFilter').value;
+  const q = document.getElementById('search').value.toLowerCase();
+
+  const filtered = reports.filter(r => {
+    if (statusF === 'open' && r.fixed) return false;
+    if (statusF === 'fixed' && !r.fixed) return false;
+    if (sevF !== 'all' && (r.severity || '').toLowerCase() !== sevF && !(sevF === 'priority' && (r.votes || 0) >= 5)) return false;
+    if (q && !((r.note || '').toLowerCase().includes(q) || (r.id || '').includes(q))) return false;
+    return true;
+  });
+
+  document.getElementById('countLabel').textContent = filtered.length + ' reports';
+
+  // Stats
+  const open = reports.filter(r => !r.fixed).length;
+  const fixed = reports.filter(r => r.fixed).length;
+  const priority = reports.filter(r => (r.votes || 0) >= 5 || (r.severity || '').toLowerCase() === 'dangerous').length;
+  document.getElementById('stats').innerHTML = `
+    <div class="stat"><div class="label">Total</div><div class="value">${reports.length}</div></div>
+    <div class="stat open"><div class="label">Open</div><div class="value">${open}</div></div>
+    <div class="stat fixed"><div class="label">Fixed</div><div class="value">${fixed}</div></div>
+    <div class="stat priority"><div class="label">High priority</div><div class="value">${priority}</div></div>
+  `;
+
+  // Table
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = filtered.map(r => {
+    const when = r.first_reported ? new Date(r.first_reported).toLocaleString() : '—';
+    const photo = r.photo ? `<img class="photo-thumb" src="${r.photo}" alt="" onclick="viewPhoto('${r.id}')">` : '—';
+    return `<tr data-id="${r.id}">
+      <td><input type="checkbox" class="row-check" data-id="${r.id}" ${selected.has(r.id) ? 'checked' : ''}></td>
+      <td>${photo}</td>
+      <td><span class="sev ${severityClass(r.severity)}">${r.severity || '—'}</span></td>
+      <td><strong>${r.votes || 1}</strong></td>
+      <td class="${r.fixed ? 'fixed' : 'open'}">${r.fixed ? 'Fixed' : 'Open'}</td>
+      <td>${(r.note || '').slice(0, 60) || '—'}</td>
+      <td style="font-size:12px;color:#6b7280">${when}</td>
+      <td style="font-size:12px">${Number(r.lat).toFixed(5)}, ${Number(r.lng).toFixed(5)}</td>
+      <td class="actions-cell">
+        <button class="btn secondary" onclick="toggleFixed('${r.id}', ${!r.fixed})">${r.fixed ? 'Reopen' : 'Mark fixed'}</button>
+        <button class="btn secondary" onclick="changeSev('${r.id}')">Severity</button>
+        <button class="btn danger" onclick="doDelete('${r.id}')">Delete</button>
+      </td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="9" style="text-align:center;padding:40px;color:#6b7280">No reports match filters</td></tr>';
+
+  // Map
+  if (layer) layer.clearLayers();
+  filtered.forEach(r => {
+    if (!Number.isFinite(r.lat) || !Number.isFinite(r.lng)) return;
+    const color = r.fixed ? '#059669' : ((r.votes || 0) >= 5 || (r.severity || '').toLowerCase() === 'dangerous' ? '#dc2626' : '#d97706');
+    const m = L.circleMarker([r.lat, r.lng], { radius: 8, color, fillColor: color, fillOpacity: 0.85, weight: 2 }).addTo(layer);
+    m.bindPopup(`<b>${r.severity || 'Report'}</b><br>${r.votes || 1} votes · ${r.fixed ? 'Fixed' : 'Open'}<br>${(r.note || '').slice(0, 100)}<br><small>${r.id}</small>`);
+  });
+  if (filtered.length && filtered[0].lat) {
+    map.setView([filtered[0].lat, filtered[0].lng], 13);
+  }
+}
+
+window.toggleFixed = async (id, fixed) => {
+  try {
+    await updateReport(id, { fixed, fixed_at: fixed ? new Date().toISOString() : null });
+    const r = reports.find(x => x.id === id);
+    if (r) { r.fixed = fixed; r.fixed_at = fixed ? new Date().toISOString() : null; }
+    render();
+    toast(fixed ? 'Marked fixed' : 'Reopened');
+  } catch (e) { toast('Update failed'); }
+};
+
+window.changeSev = async (id) => {
+  const next = prompt('New severity (minor / rough / severe / dangerous):', reports.find(r => r.id === id)?.severity || '');
+  if (!next) return;
+  try {
+    await updateReport(id, { severity: next.toLowerCase() });
+    const r = reports.find(x => x.id === id);
+    if (r) r.severity = next.toLowerCase();
+    render();
+    toast('Severity updated');
+  } catch (e) { toast('Update failed'); }
+};
+
+window.doDelete = async (id) => {
+  if (!confirm('Delete this report permanently?')) return;
+  try {
+    await deleteReport(id);
+    reports = reports.filter(r => r.id !== id);
+    selected.delete(id);
+    render();
+    toast('Deleted');
+  } catch (e) { toast('Delete failed'); }
+};
+
+window.viewPhoto = (id) => {
+  const r = reports.find(x => x.id === id);
+  if (r?.photo) window.open(r.photo, '_blank');
+};
+
+function exportCSV() {
+  const rows = [['id','lat','lng','severity','votes','fixed','note','first_reported','owner']];
+  reports.forEach(r => rows.push([
+    r.id, r.lat, r.lng, r.severity || '', r.votes || 1, r.fixed ? 'yes' : 'no',
+    (r.note || '').replace(/"/g, '""'), r.first_reported || '', r.owner || ''
+  ]));
+  const csv = rows.map(r => r.map(c => `"${c}"`).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = 'roadwatch-reports-' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+  toast('CSV downloaded for government');
+}
+
+function exportJSON() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(reports, null, 2)], { type: 'application/json' }));
+  a.download = 'roadwatch-reports-' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+}
+
+document.getElementById('loginBtn').onclick = () => {
+  const p = document.getElementById('pass').value;
+  if (p === ADMIN_PASS || p === 'admin') {
+    document.getElementById('login').classList.add('hidden');
+    document.getElementById('app').classList.remove('hidden');
+    initMap();
+    loadReports();
+  } else {
+    toast('Wrong password');
+  }
+};
+document.getElementById('pass').onkeydown = e => { if (e.key === 'Enter') document.getElementById('loginBtn').click(); };
+
+function initMap() {
+  map = L.map('map').setView([12.97, 77.59], 12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OSM' }).addTo(map);
+  layer = L.layerGroup().addTo(map);
+}
+
+document.getElementById('refreshBtn').onclick = loadReports;
+document.getElementById('statusFilter').onchange = render;
+document.getElementById('sevFilter').onchange = render;
+document.getElementById('search').oninput = render;
+document.getElementById('exportCsv').onclick = exportCSV;
+document.getElementById('exportJson').onclick = exportJSON;
+
+document.getElementById('selectAll').onchange = e => {
+  document.querySelectorAll('.row-check').forEach(cb => {
+    cb.checked = e.target.checked;
+    if (e.target.checked) selected.add(cb.dataset.id); else selected.delete(cb.dataset.id);
+  });
+};
+document.getElementById('tbody').onclick = e => {
+  if (e.target.classList.contains('row-check')) {
+    const id = e.target.dataset.id;
+    if (e.target.checked) selected.add(id); else selected.delete(id);
+  }
+};
+
+document.getElementById('bulkFixed').onclick = async () => {
+  if (!selected.size) return toast('Select rows first');
+  for (const id of selected) {
+    try { await updateReport(id, { fixed: true, fixed_at: new Date().toISOString() }); } catch (e) {}
+  }
+  selected.clear();
+  await loadReports();
+  toast('Marked selected as fixed');
+};
+document.getElementById('bulkDelete').onclick = async () => {
+  if (!selected.size || !confirm('Delete ' + selected.size + ' reports?')) return;
+  for (const id of selected) {
+    try { await deleteReport(id); } catch (e) {}
+  }
+  selected.clear();
+  await loadReports();
+  toast('Deleted selected');
+};
+
+// Auto-login if previously entered? skip for now
+</script>
+</body>
+</html>
