@@ -1,5 +1,5 @@
 {
-  "buildCommand": "mkdir -p public && cp docs/index.html public/index.html",
+  "buildCommand": "mkdir -p public && cp docs/index.html public/index.html && cp docs/admin.html public/admin.html",
   "outputDirectory": "public",
   "framework": null
 }
