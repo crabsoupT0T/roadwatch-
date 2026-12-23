@@ -1,0 +1,16 @@
+# RoadWatch
+
+> Public map where people report damaged roads and routes go around them.
+
+RoadWatch is free to open. No login is required to see the map. A person picks a language, then can report road damage with an optional photo, a phone number, how bad the damage is, and how much of the road width it covers. Pins show on the map for everyone.
+
+A route can be planned for a bike, auto, car, or bus. If the damage leaves less free road than that vehicle needs, the route goes around it. The route also uses live traffic and updates while the person moves.
+
+A ride button uses the phone motion sensor. Hard jolts while moving are saved as pins, with how hard the bump was.
+
+The same site is published in two places. The address other systems should read is https://crabsoupt0t.github.io/roadwatch-/ because it does not send a noindex header. The same app is also at https://roadwatch-crabsoup-rea.vercel.app/.
+
+## Pages
+
+- [Map](https://crabsoupt0t.github.io/roadwatch-/): the live app
+- [Vercel copy](https://roadwatch-crabsoup-rea.vercel.app/): the same app
