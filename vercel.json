@@ -1,5 +1,14 @@
 {
-  "buildCommand": "mkdir -p public && cp docs/index.html public/index.html && cp docs/admin.html public/admin.html",
+  "buildCommand": "mkdir -p public && cp docs/index.html public/index.html && cp docs/admin.html public/admin.html && cp docs/robots.txt public/robots.txt && cp docs/llms.txt public/llms.txt",
   "outputDirectory": "public",
   "framework": null
+,
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "index, follow" }
+      ]
+    }
+  ]
 }
