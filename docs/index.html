@@ -97,7 +97,6 @@ main,#map,.leaflet-container{height:100%;background:#e5e3df}
 #heatBtn::before{content:"";width:16px;height:16px;border-radius:50%;background:conic-gradient(#188038,#f9ab00 55%,#d93025)}
 #heatBtn:not(.active)::before{filter:grayscale(1);opacity:.4}
 .report{pointer-events:auto;position:static;transform:none;z-index:1200;background:#1a73e8;color:#fff;border:0;border-radius:24px;padding:12px 16px;font-weight:500;font-size:14px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
-#rideBtn{background:#202124;padding:12px 14px}#rideBtn.on{background:#d93025}
 .report:active{transform:none;background:#f8f9fa}
 #tour[hidden]{display:none}
 .tour-block{position:fixed;background:rgba(0,0,0,.55);z-index:2400}
@@ -280,7 +279,6 @@ html[data-theme="dark"] #vehicle{background:#292a2d;color:#e8eaed}
   <button class="fab active" id="heatBtn" type="button" title="Hotspots" aria-label="Hotspots"></button>
   <button class="fab" id="locateBtn" type="button" title="My location" aria-label="My location">⌖</button>
   <button class="report" id="reportBtn" type="button" data-i18n="report">Report damage</button>
-  <button class="report" id="rideBtn" type="button">Start ride</button>
 </div>
 <div class="routebox" id="routeBox">
   <div id="suggest" hidden></div>
@@ -760,7 +758,6 @@ const TOUR=[
   {sel:'#vehicle',w:'t2w',ti:'t2t',b:'t2b'},
   {sel:'#satBtn',w:'t3w',ti:'t3t',b:'t3b'},
   {sel:'#reportBtn',w:'t4w',ti:'t4t',b:'t4b'},
-  {sel:'#rideBtn',w:'t5w',ti:'t5t',b:'t5b'},
   {sel:'#menuBtn',w:'t6w',ti:'t6t',b:'t6b'},
   {sel:'.zoombar',w:'t7w',ti:'t7t',b:'t7b'}
 ];
@@ -817,79 +814,6 @@ map.on('click',()=>{$('panel').classList.remove('open');$('appMenu').classList.r
 $('satBtn').onclick=()=>setSat(!satOn);
 $('locateBtn').onclick=()=>locate(true);
 $('heatBtn').onclick=()=>{heatOn=$('heatBtn').classList.toggle('active');$('legend').style.display=heatOn?'block':'none';syncHeat()};
-
-let rideOn=false,rideWatch=null,rideLast=0,rideN=0,rideBase=9.8,ridePos=null,ridePrev=null;
-function joltClass(g){
-  if(g>=2.2)return{sev:'severe',width:70,label:'severe'};
-  if(g>=1.2)return{sev:'rough',width:45,label:'medium'};
-  return{sev:'minor',width:20,label:'minor'};
-}
-async function placeJolt(cls,g){
-  if(!rideOn||!ridePos)return;
-  const moving=(ridePos.speed!=null&&ridePos.speed>=0)?ridePos.speed>=1.4:(ridePos.mps!=null&&ridePos.mps>=1.2);
-  if(!moving)return;
-  const now=Date.now();
-  if(now-rideLast<2800)return;
-  rideLast=now;rideN++;
-  const phone=mobile(localStorage.getItem('roadwatch-phone')||'');
-  const pin={id:'jolt-'+now.toString(36)+Math.random().toString(36).slice(2,6),lat:ridePos.lat,lng:ridePos.lng,accuracy:ridePos.acc||null,votes:1,photo:'',note:'Phone jolt · '+cls.label+' · '+g.toFixed(1)+' g',severity:cls.sev,width:cls.width,owner:phone,firstReported:new Date().toISOString(),voters:phone?[phone]:[],fixed:false};
-  let match=null,best=1e9;
-  pins.forEach(p=>{const d=hav(pin.lat,pin.lng,p.lat,p.lng);if(!p.fixed&&d<=25&&d<best){best=d;match=p}});
-  if(match){
-    const rank={minor:1,rough:2,severe:3,dangerous:4};
-    if((rank[cls.sev]||1)>(rank[match.severity]||0)){match.severity=cls.sev;match.width=Math.max(+match.width||0,cls.width)}
-    match.votes=(match.votes||1)+1;
-    match.note=(match.note?match.note+' · ':'')+'jolt '+g.toFixed(1)+'g';
-    save();try{await cloudUpsert(match)}catch(e){}
-  }else{
-    pins.push(pin);save();try{await cloudUpsert(pin)}catch(e){}
-  }
-  draw();
-  $('rideBtn').textContent=tr('rideOn',rideN);
-}
-function onRideMotion(ev){
-  if(!rideOn)return;
-  const a=ev.accelerationIncludingGravity||ev.acceleration;
-  if(!a||a.x==null||a.y==null||a.z==null)return;
-  const mag=Math.sqrt(a.x*a.x+a.y*a.y+a.z*a.z);
-  if(!isFinite(mag)||mag>80)return;
-  rideBase=rideBase*0.94+mag*0.06;
-  const g=Math.abs(mag-rideBase)/9.81;
-  if(g<0.6)return;
-  placeJolt(joltClass(g),g);
-}
-async function startRide(){
-  if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){
-    let ok='denied';
-    try{ok=await DeviceMotionEvent.requestPermission()}catch(e){ok='denied'}
-    if(ok!=='granted'){toast(tr('motionNo'));return}
-  }
-  if(!window.DeviceMotionEvent){toast(tr('motionNo'));return}
-  rideOn=true;rideN=0;rideBase=9.8;rideLast=0;ridePrev=null;
-  window.addEventListener('devicemotion',onRideMotion);
-  $('rideBtn').classList.add('on');
-  $('rideBtn').textContent=tr('rideOn',0);
-  toast(tr('rideStart'));
-  if(navigator.geolocation){
-    rideWatch=navigator.geolocation.watchPosition(pos=>{
-      const lat=pos.coords.latitude,lng=pos.coords.longitude,now=Date.now();
-      let mps=null;
-      if(ridePrev){const dt=(now-ridePrev.at)/1000;if(dt>0.4)mps=hav(ridePrev.lat,ridePrev.lng,lat,lng)/dt}
-      ridePrev={lat,lng,at:now};
-      ridePos={lat,lng,acc:pos.coords.accuracy,speed:pos.coords.speed,mps};
-      showMe(lat,lng,pos.coords.accuracy);
-    },()=>{},{enableHighAccuracy:true,maximumAge:1000,timeout:15000});
-  }
-}
-function stopRide(){
-  rideOn=false;
-  window.removeEventListener('devicemotion',onRideMotion);
-  if(rideWatch!=null&&navigator.geolocation){navigator.geolocation.clearWatch(rideWatch);rideWatch=null}
-  $('rideBtn').classList.remove('on');
-  $('rideBtn').textContent=tr('ride');
-  toast(tr('rideStop',rideN));
-}
-$('rideBtn').onclick=()=>{if(rideOn)stopRide();else startRide()};
 
 $('reportBtn').onclick=()=>{
   $('back').classList.add('open');
